@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>실시간 공유 메모장</title>
+    <!-- ✅ 반드시 추가 -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+</head>
+
+<body>
+<h2>실시간 공유 메모장</h2>
+<textarea id="note" rows="10" cols="50"></textarea>
+<br>
+<input type="text" id="username" placeholder="이름 입력">
+
+<script>
+    let stompClient = null;
+
+    function connect() {
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function () {
+            console.log("✅ 연결 성공");
+            stompClient.subscribe('/subscribe/notes', function (message) {
+                const msg = JSON.parse(message.body);
+
+                // 본인이 보낸 건 덮어쓰지 않도록 체크 가능
+                const myName = document.getElementById("username").value;
+                if (msg.sender !== myName) {
+                    document.getElementById("note").value = msg.content;
+                }
+            });
+        });
+    }
+
+    // 입력 즉시 서버로 보내기
+    function sendNote() {
+        const content = document.getElementById("note").value;
+        const sender = document.getElementById("username").value;
+        if (stompClient && stompClient.connected) {
+            stompClient.send("/app/note", {}, JSON.stringify({
+                'sender': sender,
+                'content': content
+            }));
+        }
+    }
+
+    // textarea 입력 이벤트 리스너
+    document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById("note").addEventListener("input", sendNote);
+        connect();
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>실시간 공유 메모장</title>
+    <!-- 반드시 이 순서 -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+</head>
+
+<body>
+<h2>실시간 공유 메모장</h2>
+<textarea id="note" rows="10" cols="50"></textarea>
+<br>
+<input type="text" id="username" placeholder="이름 입력">
+<button onclick="sendNote()">보내기</button>
+
+<script>
+    let stompClient = null;
+
+    function connect() {
+        const socket = new SockJS('/ws'); // 여기서 SockJS 사용
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function () {
+            console.log("✅ 연결 성공");
+            stompClient.subscribe('/subscribe/notes', function (message) {
+                console.log("📨 받은 메시지:", message.body);
+                const msg = JSON.parse(message.body);
+                document.getElementById("note").value = msg.content;
+            });
+        });
+    }
+
+    function sendNote() {
+        const content = document.getElementById("note").value;
+        const sender = document.getElementById("username").value;
+        console.log("🚀 보내는 메시지:", sender, content);
+
+        if (stompClient) {
+            stompClient.send("/app/note", {}, JSON.stringify({
+                'sender': sender,
+                'content': content
+            }));
+        } else {
+            console.error("❌ 아직 stompClient 연결 안 됨");
+        }
+    }
+
+    connect();
+</script>
+</body>
+</html>

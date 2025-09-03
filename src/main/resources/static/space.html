@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>여행 공유 스페이스 테스트</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+</head>
+<body>
+<h1>여행 공유 스페이스</h1>
+
+<div>
+    <label>스페이스 ID: </label>
+    <input type="number" id="spaceId" value="1">
+    <button onclick="connect()">스페이스 입장</button>
+</div>
+
+<div style="margin-top: 20px;">
+    <h3>장소 추가</h3>
+    <input type="text" id="name" placeholder="장소 이름">
+    <input type="text" id="address" placeholder="주소">
+    <input type="number" id="latitude" placeholder="위도">
+    <input type="number" id="longitude" placeholder="경도">
+    <button onclick="addPlace()">추가</button>
+</div>
+
+<h3>📍 장소 목록</h3>
+<ul id="places"></ul>
+
+<script>
+    let stompClient = null;
+    let currentSpaceId = null;
+
+    function connect() {
+        if (stompClient !== null) {
+            stompClient.disconnect();
+        }
+        currentSpaceId = document.getElementById("spaceId").value;
+
+        const socket = new SockJS("http://localhost:8080/ws");
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function () {
+            alert("스페이스 " + currentSpaceId + "에 입장했습니다.");
+
+            // 스페이스별 구독
+            stompClient.subscribe("/subscribe/spaces/" + currentSpaceId, function (msg) {
+                const place = JSON.parse(msg.body);
+                addPlaceToList(place);
+            });
+
+            // 기존 장소 불러오기 (REST)
+            fetch("http://localhost:8080/spaces/" + currentSpaceId + "/places")
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById("places").innerHTML = "";
+                    data.forEach(addPlaceToList);
+                });
+        });
+    }
+
+    function addPlace() {
+        if (!currentSpaceId) {
+            alert("먼저 스페이스에 입장하세요!");
+            return;
+        }
+
+        const place = {
+            name: document.getElementById("name").value,
+            address: document.getElementById("address").value,
+            latitude: parseFloat(document.getElementById("latitude").value),
+            longitude: parseFloat(document.getElementById("longitude").value)
+        };
+
+        fetch("http://localhost:8080/spaces/" + currentSpaceId + "/places", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(place)
+        });
+    }
+
+    function addPlaceToList(place) {
+        const li = document.createElement("li");
+        li.innerText = place.name + " (" + place.address + ")";
+        document.getElementById("places").appendChild(li);
+    }
+</script>
+</body>
+</html>

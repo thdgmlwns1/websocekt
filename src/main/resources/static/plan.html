@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>실시간 여행 계획</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+        }
+
+        #planList {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 20px;
+            padding: 0;
+        }
+
+        .plan-card {
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 12px;
+            background-color: #f9f9f9;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .plan-header {
+            font-weight: bold;
+            margin-bottom: 6px;
+            color: #333;
+        }
+
+        .plan-body {
+            font-size: 14px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+<h2>실시간 여행 계획</h2>
+
+<input type="text" id="username" placeholder="이름">
+<input type="date" id="date">
+<input type="text" id="place" placeholder="여행 장소">
+<input type="text" id="memo" placeholder="메모">
+<button onclick="sendPlan()">계획 추가</button>
+
+<div id="planList"></div>
+
+<script>
+    let stompClient = null;
+
+    function connect() {
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function () {
+            console.log("✅ 연결 성공");
+
+            stompClient.subscribe('/subscribe/plans', function (message) {
+                const plan = JSON.parse(message.body);
+                showPlan(plan);
+            });
+        });
+    }
+
+    function sendPlan() {
+        const sender = document.getElementById("username").value;
+        const date = document.getElementById("date").value;
+        const place = document.getElementById("place").value;
+        const memo = document.getElementById("memo").value;
+
+        stompClient.send("/app/plan", {}, JSON.stringify({
+            sender, date, place, memo
+        }));
+    }
+
+    function showPlan(plan) {
+        const card = document.createElement("div");
+        card.className = "plan-card";
+
+        const header = document.createElement("div");
+        header.className = "plan-header";
+        header.innerText = `${plan.date} | ${plan.place}`;
+
+        const body = document.createElement("div");
+        body.className = "plan-body";
+        body.innerText = `작성자: ${plan.sender}\n메모: ${plan.memo}`;
+
+        card.appendChild(header);
+        card.appendChild(body);
+
+        document.getElementById("planList").appendChild(card);
+    }
+
+    document.addEventListener("DOMContentLoaded", connect);
+</script>
+</body>
+</html>
